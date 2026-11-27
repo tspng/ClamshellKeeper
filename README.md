@@ -108,6 +108,8 @@ pmset -g | grep SleepDisabled
 
 ## Undo Everything
 
+If you enabled Launch at Login, turn it off from the menu bar first, then quit ClamshellKeeper from the menu bar so it cannot re-enable sleep prevention.
+
 Turn clamshell keep-awake off:
 
 ```sh
@@ -126,11 +128,15 @@ Remove the app:
 rm -rf "$HOME/Applications/ClamshellKeeper.app"
 ```
 
-After confirming `SleepDisabled` is `0`, stale local recovery state can be removed with:
+After confirming `SleepDisabled` is `0`, remove the local recovery state (session lease and lock file) and saved preferences:
 
 ```sh
-rm -f "$HOME/Library/Application Support/ClamshellKeeper/managed-session.json"
+pmset -g | grep SleepDisabled
+rm -rf "$HOME/Library/Application Support/ClamshellKeeper"
+defaults delete dev.blocks.ClamshellKeeper
 ```
+
+If ClamshellKeeper still appears under System Settings → General → Login Items after the app is deleted, remove it there.
 
 ## Safety Defaults
 
