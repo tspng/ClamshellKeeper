@@ -94,6 +94,10 @@ final class SessionWatchdog: @unchecked Sendable {
 
         Self.closeOnExec(input.fileHandleForWriting.fileDescriptor)
         Self.closeOnExec(output.fileHandleForReading.fileDescriptor)
+        // The watchdog may exit (e.g. emergency Off after a failed activation)
+        // before Process.isRunning observes it. A later CANCEL must then fail
+        // with EPIPE instead of SIGPIPE killing the app (exit code 141).
+        _ = Darwin.fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         try process.run()
 
         // The child receives only its duplicated stdin/stdout descriptors.
@@ -202,9 +206,15 @@ final class SessionWatchdog: @unchecked Sendable {
             }
 
             if descriptor.revents & Int16(POLLIN) != 0 {
-                guard let data = try output.fileHandleForReading.read(upToCount: 512), !data.isEmpty else {
+                // Not FileHandle.read(upToCount:): it may block until the full
+                // count or EOF arrives, which stalls until the watchdog exits.
+                var bytes = [UInt8](repeating: 0, count: 512)
+                let count = Darwin.read(descriptor.fd, &bytes, bytes.count)
+                if count < 0, errno == EINTR { continue }
+                guard count > 0 else {
                     throw SessionWatchdogError.protocolViolation
                 }
+                let data = Data(bytes.prefix(count))
                 do {
                     pendingResponses.append(contentsOf: try responseDecoder.append(data))
                 } catch {
