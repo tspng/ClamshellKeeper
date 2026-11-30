@@ -306,19 +306,6 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate
         formatter.timeStyle = .short
         return formatter
     }()
-    private lazy var menuBarIcon: NSImage? = {
-        guard
-            let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
-            let image = NSImage(contentsOf: url)
-        else {
-            return nil
-        }
-
-        image.size = NSSize(width: 18, height: 18)
-        image.isTemplate = false
-        return image
-    }()
-
     private var busy = false
     private var powerTransitionInFlight = false
     private var observedSleepDisabled = PowerState.unknown
@@ -1724,32 +1711,12 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate
         }
     }
 
+    /// The icon carries the on/off state; text is only added for the auto-off time.
     private func buttonTitle() -> String {
-        switch observedSleepDisabled {
-        case .on:
-            if hasManagedSession, let offTime = autoOffTimeTitle() {
-                return "ON \(offTime)"
-            }
-            return "ON"
-        case .off:
-            return "OFF"
-        case .unknown:
-            return "..."
+        if observedSleepDisabled == .on, hasManagedSession, let offTime = autoOffTimeTitle() {
+            return offTime
         }
-    }
-
-    private func fallbackButtonTitle() -> String {
-        switch observedSleepDisabled {
-        case .on:
-            if hasManagedSession, let offTime = autoOffTimeTitle() {
-                return "[ON \(offTime)] Clamshell"
-            }
-            return hasManagedSession ? "[ON] Clamshell" : "[EXT] Clamshell"
-        case .off:
-            return "[OFF] Clamshell"
-        case .unknown:
-            return "[...] Clamshell"
-        }
+        return ""
     }
 
     private func statusToolTip() -> String {
@@ -1768,13 +1735,10 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate
 
     private func updateMenu() {
         let battery = batteryReader.current()
-        if let menuBarIcon {
-            statusItem.button?.image = menuBarIcon
-            statusItem.button?.imagePosition = .imageLeading
-            statusItem.button?.title = buttonTitle()
-        } else {
-            statusItem.button?.title = fallbackButtonTitle()
-        }
+        statusItem.button?.image = isKeepAwakeOn ? MenuBarIcon.on : MenuBarIcon.off
+        statusItem.button?.imagePosition = .imageLeading
+        statusItem.button?.title = buttonTitle()
+        statusItem.button?.appearsDisabled = observedSleepDisabled == .unknown
         statusItem.button?.toolTip = statusToolTip()
         statusItem.button?.setAccessibilityValue(statusTitle())
 
